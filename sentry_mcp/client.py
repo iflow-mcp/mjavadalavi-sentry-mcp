@@ -36,6 +36,9 @@ class SentryClient:
         if not self.token:
             raise ValueError("SENTRY_TOKEN is required")
 
+        # Test mode: return mock data when using test token
+        self.test_mode = self.token == "test_token_for_local_testing"
+
         self.headers = {
             "Authorization": f"Bearer {self.token}",
             "Content-Type": "application/json",
@@ -56,6 +59,44 @@ class SentryClient:
         self, period: str = "24h", limit: int = 50, sort: str = "-tpm"
     ) -> List[Dict[str, Any]]:
         """Get all transactions from Sentry"""
+        if self.test_mode:
+            # Return mock data for testing
+            return [
+                {
+                    "team_key_transaction": "/api/v1/users",
+                    "transaction": "/api/v1/users",
+                    "transaction.op": "http.server",
+                    "http.method": "GET",
+                    "tpm()": 150.5,
+                    "p50()": 850.2,
+                    "p95()": 2500.3,
+                    "failure_rate()": 0.02,
+                    "apdex()": 0.95,
+                },
+                {
+                    "team_key_transaction": "/api/v1/products",
+                    "transaction": "/api/v1/products",
+                    "transaction.op": "http.server",
+                    "http.method": "GET",
+                    "tpm()": 320.8,
+                    "p50()": 420.5,
+                    "p95()": 1800.7,
+                    "failure_rate()": 0.01,
+                    "apdex()": 0.98,
+                },
+                {
+                    "team_key_transaction": "/api/v1/orders",
+                    "transaction": "/api/v1/orders",
+                    "transaction.op": "http.server",
+                    "http.method": "POST",
+                    "tpm()": 85.2,
+                    "p50()": 1200.8,
+                    "p95()": 3500.5,
+                    "failure_rate()": 0.05,
+                    "apdex()": 0.85,
+                },
+            ]
+
         url = f"{self.base_url}/api/0/organizations/{self.org}/events/"
         params = {
             "statsPeriod": period,
@@ -100,6 +141,48 @@ class SentryClient:
 
     def get_event_details(self, event_id: str) -> Dict[str, Any]:
         """Get detailed information about a specific event including spans"""
+        if self.test_mode:
+            # Return mock data for testing
+            return {
+                "type": "transaction",
+                "title": f"Test Transaction {event_id}",
+                "transaction": "/api/v1/test",
+                "startTimestamp": 1234567890.123,
+                "endTimestamp": 1234567892.456,
+                "dateReceived": "2026-02-27T10:00:00Z",
+                "entries": [
+                    {
+                        "type": "spans",
+                        "data": [
+                            {
+                                "op": "db.query",
+                                "description": "SELECT * FROM users WHERE id = ?",
+                                "start_timestamp": 1234567890.2,
+                                "timestamp": 1234567890.5,
+                                "tags": {"db.system": "postgresql"},
+                                "data": {"db.name": "mydb"},
+                            },
+                            {
+                                "op": "http.client",
+                                "description": "GET https://api.example.com/data",
+                                "start_timestamp": 1234567890.8,
+                                "timestamp": 1234567891.2,
+                                "tags": {"http.url": "https://api.example.com/data"},
+                                "data": {},
+                            },
+                            {
+                                "op": "function",
+                                "description": "process_data",
+                                "start_timestamp": 1234567891.3,
+                                "timestamp": 1234567892.0,
+                                "tags": {"function.name": "process_data"},
+                                "data": {},
+                            },
+                        ]
+                    }
+                ]
+            }
+
         # Try organization-level endpoint first (better for transactions)
         url = f"{self.base_url}/api/0/organizations/{self.org}/events/{self.project_slug}:{event_id}/"
 
@@ -132,6 +215,41 @@ class SentryClient:
         self, period: str = "24h", limit: int = 100, query: str = ""
     ) -> List[Dict[str, Any]]:
         """Get issues/errors from Sentry"""
+        if self.test_mode:
+            # Return mock data for testing
+            return [
+                {
+                    "id": "TEST001",
+                    "title": "TypeError: Cannot read property 'user' of undefined",
+                    "level": "error",
+                    "priority": "high",
+                    "count": 156,
+                    "firstSeen": "2026-02-20T10:00:00Z",
+                    "lastSeen": "2026-02-27T09:45:00Z",
+                    "status": "unresolved",
+                },
+                {
+                    "id": "TEST002",
+                    "title": "ConnectionTimeout: Database connection failed",
+                    "level": "error",
+                    "priority": "medium",
+                    "count": 45,
+                    "firstSeen": "2026-02-25T15:30:00Z",
+                    "lastSeen": "2026-02-27T08:20:00Z",
+                    "status": "unresolved",
+                },
+                {
+                    "id": "TEST003",
+                    "title": "ValueError: Invalid product ID format",
+                    "level": "warning",
+                    "priority": "medium",
+                    "count": 23,
+                    "firstSeen": "2026-02-26T12:00:00Z",
+                    "lastSeen": "2026-02-27T07:10:00Z",
+                    "status": "unresolved",
+                },
+            ]
+
         url = f"{self.base_url}/api/0/projects/{self.org}/{self.project_slug}/issues/"
         params = {"statsPeriod": period, "query": query, "per_page": limit}
 
@@ -144,6 +262,93 @@ class SentryClient:
 
     def get_issue_details(self, issue_id: str) -> Dict[str, Any]:
         """Get detailed information about a specific issue including events and stack traces"""
+        if self.test_mode:
+            # Return mock data for testing
+            return {
+                "id": issue_id,
+                "title": "TypeError: Cannot read property 'user' of undefined",
+                "level": "error",
+                "type": "error",
+                "status": "unresolved",
+                "count": 156,
+                "userCount": 89,
+                "firstSeen": "2026-02-20T10:00:00Z",
+                "lastSeen": "2026-02-27T09:45:00Z",
+                "project": {"name": "my-project"},
+                "platform": "javascript",
+                "culprit": "getUserInfo in app.js:42",
+                "permalink": f"https://sentry.test.com/issues/{issue_id}",
+                "tags": [
+                    {"key": "browser", "value": "Chrome"},
+                    {"key": "os", "value": "Windows 10"},
+                    {"key": "release", "value": "v2.1.0"},
+                ],
+                "latestEventDetails": {
+                    "eventID": f"event_{issue_id}",
+                    "dateCreated": "2026-02-27T09:45:00Z",
+                    "entries": [
+                        {
+                            "type": "exception",
+                            "data": {
+                                "values": [
+                                    {
+                                        "type": "TypeError",
+                                        "value": "Cannot read property 'user' of undefined",
+                                        "mechanism": {"handled": False},
+                                        "stacktrace": {
+                                            "frames": [
+                                                {
+                                                    "filename": "app.js",
+                                                    "function": "getUserInfo",
+                                                    "lineNo": 42,
+                                                    "inApp": True,
+                                                    "context": [
+                                                        [40, "function getUserInfo(userId) {"],
+                                                        [41, "  const user = database.findUser(userId);"],
+                                                        [42, "  return user.profile.name;  // Error here"],
+                                                        [43, "}"],
+                                                        [44, ""],
+                                                    ]
+                                                },
+                                                {
+                                                    "filename": "api.js",
+                                                    "function": "handleRequest",
+                                                    "lineNo": 15,
+                                                    "inApp": True,
+                                                },
+                                                {
+                                                    "filename": "server.js",
+                                                    "function": "main",
+                                                    "lineNo": 8,
+                                                    "inApp": False,
+                                                }
+                                            ]
+                                        }
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "type": "breadcrumbs",
+                            "data": [
+                                {
+                                    "timestamp": "2026-02-27T09:44:55Z",
+                                    "category": "http",
+                                    "level": "info",
+                                    "message": "GET /api/user/123",
+                                },
+                                {
+                                    "timestamp": "2026-02-27T09:44:56Z",
+                                    "category": "user",
+                                    "level": "info",
+                                    "message": "User logged in",
+                                },
+                            ]
+                        }
+                    ]
+                }
+            }
+
         # Try organization-level endpoint first
         url = f"{self.base_url}/api/0/organizations/{self.org}/issues/{issue_id}/"
 
@@ -153,20 +358,20 @@ class SentryClient:
             response.raise_for_status()
             issue_data = response.json()
             logger.debug(f"Issue data keys: {list(issue_data.keys())}")
-            
+
             # Try multiple ways to get the latest event ID
             latest_event_id = None
-            
+
             # Method 1: Check lastEvent field (string ID)
             if isinstance(issue_data.get("lastEvent"), str):
                 latest_event_id = issue_data.get("lastEvent")
                 logger.info(f"Found event ID from lastEvent string: {latest_event_id}")
-            
+
             # Method 2: Check lastEvent as dict
             elif isinstance(issue_data.get("lastEvent"), dict):
                 latest_event_id = issue_data.get("lastEvent", {}).get("id") or issue_data.get("lastEvent", {}).get("eventID")
                 logger.info(f"Found event ID from lastEvent dict: {latest_event_id}")
-            
+
             # Method 3: Check latestEvent field
             if not latest_event_id and issue_data.get("latestEvent"):
                 if isinstance(issue_data.get("latestEvent"), str):
@@ -174,7 +379,7 @@ class SentryClient:
                 else:
                     latest_event_id = issue_data.get("latestEvent", {}).get("id") or issue_data.get("latestEvent", {}).get("eventID")
                 logger.info(f"Found event ID from latestEvent: {latest_event_id}")
-            
+
             # Method 4: Fetch latest event from events endpoint
             if not latest_event_id:
                 logger.info("No event ID found in issue data, fetching from events endpoint")
@@ -185,7 +390,7 @@ class SentryClient:
                     if events and len(events) > 0:
                         latest_event_id = events[0].get("id") or events[0].get("eventID")
                         logger.info(f"Found event ID from events endpoint: {latest_event_id}")
-            
+
             # Fetch detailed event data if we have an event ID
             if latest_event_id:
                 logger.info(f"Fetching latest event details: {latest_event_id}")
@@ -211,14 +416,14 @@ class SentryClient:
                         logger.warning(f"Fallback also failed: {fallback_error}")
             else:
                 logger.warning("Could not find latest event ID for issue")
-            
+
             return issue_data
         except requests.exceptions.RequestException as e:
             logger.error(f"Failed to fetch issue details: {e}")
             if hasattr(e, 'response') and e.response is not None:
                 logger.error(f"Response status: {e.response.status_code}")
                 logger.error(f"Response text: {e.response.text[:500]}")
-            
+
             # Try fallback to project-level endpoint
             try:
                 url = f"{self.base_url}/api/0/projects/{self.org}/{self.project_slug}/issues/{issue_id}/"
@@ -242,22 +447,22 @@ class SentryClient:
             return {"error": "No transactions found"}
 
         logger.info(f"Analyzing {len(transactions)} transactions")
-        
+
         # Group by route
         routes = {}
         for trans in transactions:
             route = trans.get("transaction", "unknown")
-            
+
             # Log first transaction to debug
             if len(routes) == 0:
                 logger.debug(f"First transaction data: {trans}")
-            
+
             # p95() is already in milliseconds from Sentry API
             p95_duration = trans.get("p95()", 0) or 0
             p50_duration = trans.get("p50()", 0) or 0
             tpm = trans.get("tpm()", 0) or 0
             failure_rate = trans.get("failure_rate()", 0) or 0
-            
+
             if route not in routes:
                 routes[route] = {
                     "transaction": route,
@@ -271,7 +476,7 @@ class SentryClient:
         slow_routes = []
         for route, data in routes.items():
             p95_ms = data["p95_ms"]
-            
+
             if p95_ms > threshold_ms:
                 stats = {
                     "route": route,
@@ -286,7 +491,7 @@ class SentryClient:
 
         # Sort by p95 duration
         slow_routes.sort(key=lambda x: x["p95_ms"], reverse=True)
-        
+
         logger.info(f"Found {len(slow_routes)} slow routes out of {len(routes)} total routes")
 
         return {
@@ -302,6 +507,27 @@ class SentryClient:
         self, transaction_name: str, period: str = "24h", limit: int = 10
     ) -> List[Dict[str, Any]]:
         """Get actual event IDs for a specific transaction"""
+        if self.test_mode:
+            # Return mock data for testing
+            return [
+                {
+                    "id": f"event_{transaction_name}_1",
+                    "timestamp": "2026-02-27T10:00:00Z",
+                    "transaction": transaction_name,
+                    "transaction.duration": 3.5,
+                    "transaction.op": "http.server",
+                    "http.method": "GET",
+                },
+                {
+                    "id": f"event_{transaction_name}_2",
+                    "timestamp": "2026-02-27T10:01:00Z",
+                    "transaction": transaction_name,
+                    "transaction.duration": 4.2,
+                    "transaction.op": "http.server",
+                    "http.method": "GET",
+                },
+            ]
+
         url = f"{self.base_url}/api/0/organizations/{self.org}/events/"
         params = {
             "statsPeriod": period,

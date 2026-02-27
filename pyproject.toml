@@ -1,5 +1,5 @@
 [project]
-name = "sentry-mcp"
+name = "iflow-mcp_mjavadalavi-sentry-mcp"
 version = "0.1.0"
 description = "MCP Server for Sentry Performance and Issues Analysis"
 authors = [
@@ -12,6 +12,9 @@ dependencies = [
     "requests>=2.31.0",
     "python-dotenv>=1.0.0",
 ]
+
+[project.scripts]
+iflow-mcp_mjavadalavi-sentry-mcp = "sentry_mcp:main"
 
 [project.optional-dependencies]
 dev = [
